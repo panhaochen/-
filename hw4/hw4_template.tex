@@ -1,0 +1,518 @@
+\documentclass[UTF8,fontset=fandol]{ctexart}
+\usepackage{xcolor}
+\usepackage{titleps}
+\usepackage[letterpaper, margin=0.95in]{geometry}
+\usepackage{url}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{wrapfig}
+\usepackage{float}
+\usepackage{mathtools}
+\usepackage{enumitem}
+\usepackage{tabu}
+\usepackage{parskip}
+\usepackage{natbib}
+\usepackage{listings}
+\usepackage{xurl}
+\usepackage{hyperref}
+\setlength{\emergencystretch}{2em}
+\usepackage[color=red]{todonotes}
+\definecolor{light-yellow}{HTML}{FFE5CC}
+
+\usepackage{cleveref}
+\usepackage{graphicx}
+
+\newcommand{\xb}{\mathbf{x}}
+\newcommand{\yb}{\mathbf{y}}
+\newcommand{\wb}{\mathbf{w}}
+\newcommand{\Xb}{\mathbf{X}}
+\newcommand{\Yb}{\mathbf{Y}}
+\newcommand{\tr}{^T}
+\newcommand{\hb}{\mathbf{h}}
+\newcommand{\Hb}{\mathbf{H}}
+
+\newpagestyle{ruled}
+{\sethead{增强学习2班}{HW4: Model-Based RL}{Fall 2026}\headrule
+  \setfoot{}{\thepage}{}}
+\pagestyle{ruled}
+
+\renewcommand\makeheadrule{\color{black}\rule[-.75\baselineskip]{\linewidth}{0.4pt}}
+\renewcommand*\footnoterule{}
+
+\begin{document}
+\lstset{basicstyle = \ttfamily,columns=fullflexible,
+backgroundcolor = \color{light-yellow}
+}
+
+\begin{centering}
+    {\Large [REPORT TEMPLATE] Assignment 4: Model-Based Reinforcement Learning} \\
+    \vspace{.25cm}
+    \textbf{2026 秋季学期 · 增强学习2班 \\ 截止：2026 年 12 月 4 日 23:59（北京时间）} \\
+    \vspace{.15cm}
+    提交入口：\url{https://oc.sjtu.edu.cn/courses/95065/assignments} \\
+    \vspace{.15cm}
+    \textbf{姓名：}潘昊辰 \qquad \textbf{学号：}523120910233 \\
+\end{centering}
+
+\vspace{0.5cm}
+
+
+\noindent\textbf{提交要求：}只提交一份编译成功、可正常打开的 PDF 报告。可使用本模板，不限制编译器；不需要提交代码、数据、模型、日志或 TeX 源文件。作业于 2026 年 11 月 20 日晚开放，截止时间为北京时间 2026 年 12 月 4 日 23:59。
+
+\noindent\textbf{环境：}参见包内 \texttt{installation.md}。可复用 HW3 环境，或使用 Colab / 自行租用的云服务器（如 AutoDL）。本课程未提供 Google Cloud project、结算账号或免费额度。第 6 题需要使用自己在 HW3 中完成的 SAC 实现。
+
+\section{Introduction}
+
+The goal of this assignment is to get experience with model-based reinforcement learning. In general, model-based RL consists of two main parts: learning a dynamics function to model observed state transitions, and then using predictions from that model in some way to decide what to do (e.g., use model predictions to learn a policy, or use model predictions directly in an optimization setup to maximize predicted rewards).
+
+In this assignment, you will get both theoretical and practical experience with model-based RL. In the analysis section, you will analyze the effectiveness of a simple count-based model. Then, in the coding section, you will implement both the process of learning a dynamics model, as well as the process of creating a controller to perform action selection through the use of these model predictions.
+
+\subsection{Code}
+
+You will implement a model-based RL agent in \path{sjtuRL2026/agents/model_based_agent.py}. Also read:
+\begin{itemize}
+    \item \path{sjtuRL2026/env_configs/mpc_config.py}: generates all of the configuration for the model-based agent.
+    \item \path{sjtuRL2026/scripts/run_hw4.py}: training script.
+\end{itemize}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\newpage
+\section{Analysis}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\subsection{Setting}
+
+We have a discounted tabular MDP $M = (S, A, P, r, \gamma)$ where $S, A$ are a finite set of states and actions, $P$ is the dynamics model (where $P(\cdot \mid s, a)$ is a probability distribution over states), $r$ is a reward function (where rewards are between $[0, 1]$), and $\gamma \in (0, 1)$ is the discount factor.
+
+We consider the most naive model-based algorithm. Suppose we have access to a simulator of the environment, and at each state-action pair $(s, a)$, we call our simulator $N$ times retrieving samples $s' \sim P(\cdot \mid s, a)$. Then, we build a dynamics model of the environment as simply:
+\[
+\hat{P}(s' \mid s, a) = \frac{\text{count}(s, a, s')}{N}
+\]
+where $\text{count}(s, a, s')$ is the number of times we observed $(s, a)$ transitioning to $s'$.
+
+Let $\hat{M}$ be an MDP identical to $M$, except where the true dynamics $P$ is replaced by model $\hat{P}$. Let $\hat{V}^\pi, \hat{Q}^\pi, \hat{V}^*, \hat{Q}^*$ denote the value function and state-action value function, and optimal value and state-action value function, in $\hat{M}$, respectively.
+
+\subsection{Problem 2.1: Alternative Simulation Lemma}
+
+In lecture 17, we saw a proof of a lemma called the Simulation Lemma, which states that for any policy $\pi$:
+\[
+Q^\pi - \hat{Q}^\pi = \gamma (I - \gamma \hat{P}^\pi)^{-1} (P - \hat{P}) V^\pi
+\]
+
+Prove the following similar lemma, which we dub the \textbf{Alternative Simulation Lemma}:
+
+\textbf{(Alternative Simulation Lemma)} For any policy $\pi$, we have:
+\[
+Q^\pi - \hat{Q}^\pi = \gamma (I - \gamma P^\pi)^{-1} (P - \hat{P}) \hat{V}^\pi
+\]
+
+\textbf{Solution:}
+
+令 $\Pi$ 表示按策略对动作取期望的算子，即
+$(\Pi Q)(s)=\sum_a\pi(a\mid s)Q(s,a)$。于是 $V^\pi=\Pi Q^\pi$、
+$\hat V^\pi=\Pi\hat Q^\pi$，且 $P^\pi=P\Pi$。两条贝尔曼方程相减，得
+\begin{align*}
+Q^\pi-\hat Q^\pi
+&=\gamma(PV^\pi-\hat P\hat V^\pi)\\
+&=\gamma P^\pi(Q^\pi-\hat Q^\pi)
+  +\gamma(P-\hat P)\hat V^\pi.
+\end{align*}
+$P^\pi$ 是状态动作对上的转移矩阵，故 $\|P^\pi\|_\infty=1$。
+由于 $\gamma<1$，$I-\gamma P^\pi$ 可逆。移项后左乘其逆矩阵，即得
+\[
+Q^\pi-\hat Q^\pi
+=\gamma(I-\gamma P^\pi)^{-1}(P-\hat P)\hat V^\pi.
+\]
+
+\subsection{Problem 2.2: Bounding $\|Q^\pi - \hat{Q}^\pi\|_\infty$}
+
+In lecture 17, we saw how to bound $\|Q^\pi - \hat{Q}^\pi\|_\infty$ using the Simulation Lemma and standard concentration arguments. We will attempt to do the same with the Alternative Simulation Lemma derived in Problem 2.1. Which of the following statements (may be multiple) are correct?
+
+\textbf{Hint:} A statement is correct if the inequalities referenced are applied correctly, and if their assumptions hold before applying them.
+
+\textbf{Hint 2:} For each observed transition from $(s, a)$ to $s'$, you can define a random variable $X = I_{s'} \cdot V$ that is the dot product between $I_{s'} \in \mathbb{R}^{|S|}$ an indicator vector at $s'$ and vector $V \in \mathbb{R}^{|S|}$, and whose expected value is $\mathbb{E}[X] = P(\cdot \mid s, a) \cdot V$. What does Hoeffding's inequality look like when applied to all $N$ observed transitions from $(s, a)$ in this way? Can Hoeffding's inequality be applied for any vector $V$?
+
+\begin{enumerate}
+    \item For any policy $\pi$ and $\delta > 0$, the following holds with probability at least $1 - \delta$,
+    \[
+    \|(P - \hat{P})\hat{V}^\pi\|_\infty \leq \max_{s,a} \|P(\cdot \mid s, a) - \hat{P}(\cdot \mid s, a)\|_1 \|\hat{V}^\pi\|_\infty \leq \frac{1}{1 - \gamma} \sqrt{\frac{4|S| \log(|S||A|/\delta)}{N}}
+    \]
+    where we use Hoeffding's inequality and the union bound in the second inequality.
+
+    \item For any policy $\pi$ and $\delta > 0$, the following holds with probability at least $1 - \delta$,
+    \[
+    \|(P - \hat{P})\hat{V}^\pi\|_\infty \leq \frac{1}{1 - \gamma} \sqrt{\frac{2 \log(2|S||A|/\delta)}{N}}
+    \]
+    using Hoeffding's inequality and the union bound.
+
+    \item For $\delta > 0$, the following holds with probability at least $1 - \delta$,
+    \[
+    \|(P - \hat{P})V^*\|_\infty \leq \frac{1}{1 - \gamma} \sqrt{\frac{2 \log(2|S||A|/\delta)}{N}}
+    \]
+    where the inequality arises from Hoeffding's inequality and the union bound.
+
+    \item For $\delta > 0$, the following holds with probability at least $1 - \delta$,
+    \[
+    \|(P - \hat{P})\hat{V}^*\|_\infty \leq \frac{1}{1 - \gamma} \sqrt{\frac{2 \log(2|S||A|/\delta)}{N}}
+    \]
+    where we use Hoeffding's inequality and the union bound.
+\end{enumerate}
+
+\textbf{Hint 3:} Let $V \in \mathbb{R}^{|S|}$ be a vector that does not depend on the observed transitions at all. For each observed transition $i$ from $(s, a)$ to $s'$, define random variable $X_i = I_{s'} \cdot V$. We see that $\mathbb{E}[X_i] = P(\cdot \mid s, a) \cdot V$ and that $0 \leq X_i \leq \|V\|_\infty$. Note that because $V$ does not depend on the observed transitions, all $X_i$ are independent. Note also that $\frac{1}{N} \sum_i X_i = \hat{P}(\cdot \mid s, a) \cdot V$. Therefore, we can use Hoeffding's inequality to conclude that for any $(s, a)$, and with probability at least $1 - \delta / (|S||A|)$:
+\[
+(P(\cdot \mid s, a) - \hat{P}(\cdot \mid s, a)) \cdot V \leq \sqrt{\frac{2\|V\|_\infty^2 \log(2|S||A|/\delta)}{N}}
+\]
+
+\textbf{Solution:}
+
+\textbf{正确选项为 1 和 3。}
+
+\begin{enumerate}
+\item 向量内积的绝对值至多为两个向量的 $\ell_1$ 与 $\ell_\infty$ 范数之积，
+且 $\|\hat V^\pi\|_\infty\le (1-\gamma)^{-1}$。令 $n=|S|$，$m=|S||A|$。
+每一行的 $\ell_1$ 误差等于
+$\max_{u\in\{-1,1\}^{n}} u^\top(P_{sa}-\hat P_{sa})$。
+固定符号向量 $u$ 时，$u(s_i')$ 为独立的 $[-1,1]$ 值随机变量。
+对 $m$ 行和 $2^n$ 个符号向量使用 Hoeffding 不等式和并集界，
+以至少 $1-\delta$ 的概率得到
+\[
+\max_{s,a}\|P_{sa}-\hat P_{sa}\|_1
+\le \sqrt{\frac{2\log(2^n m/\delta)}{N}}
+\le \sqrt{\frac{4n\log(m/\delta)}{N}} .
+\]
+最后一步在 $m\ge 2$ 时由 $\log(m/\delta)\ge\log 2$ 得到。
+$m=1$ 时只有一个状态，转移误差为零。该界同时控制所有行，
+所以可用于由同一批样本得到的 $\hat V^\pi$。
+
+\item $\hat V^\pi$ 由经验模型 $\hat P$ 决定，依赖同一批后继状态样本。
+因此 $X_i=\hat V^\pi(s_i')$ 的独立性和固定向量下的期望计算均不能直接使用。
+
+\item $V^*$ 由真实 MDP 决定，相对采样数据是固定的。
+对每个 $(s,a)$，$X_i=V^*(s_i')$ 独立且取值在 $[0,(1-\gamma)^{-1}]$。
+双侧 Hoeffding 不等式给出单行误差界
+\[
+\left|(P_{sa}-\hat P_{sa})V^*\right|
+\le \frac{1}{1-\gamma}\sqrt{\frac{\log(2m/\delta)}{2N}}
+\]
+的失效概率至多为 $\delta/m$。对 $m$ 行取并集界，即可推出题中较宽的界。
+
+\item $\hat V^*$ 是经验 MDP 的最优价值函数，同样依赖用于构造 $\hat P$ 的数据。
+将它代入 $X_i$ 后，固定向量的 Hoeffding 推导不再适用。
+\end{enumerate}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\newpage
+\section{Problem 1: Dynamics Model Training}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\begin{itemize}
+    \item Collect a large dataset by executing random actions. Train a neural network dynamics model on this fixed dataset.
+    \item \textbf{Code files to fill in:}
+    \begin{itemize}
+        \item \path{sjtuRL2026/agents/model_based_agent.py}: up to (and including) \verb|update_statistics|.
+        \item \path{sjtuRL2026/scripts/run_hw4.py}: everything except for \verb|collect_mbpo_rollout|.
+    \end{itemize}
+    \item \textbf{Command:}
+\begin{lstlisting}
+python sjtuRL2026/scripts/run_hw4.py \
+    -cfg experiments/mpc/halfcheetah_0_iter.yaml
+\end{lstlisting}
+    \item The loss should go below 0.2 by iteration 500.
+    \item Try at least two other configurations of hyperparameters that affect dynamics model training (e.g., number of layers, hidden size, or learning rate).
+\end{itemize}
+
+\subsection{Deliverables}
+
+Submit the learning curve for 3 runs total: the initial run with provided hyperparameters as well as 2 of your own.
+
+HalfCheetah 上的三个动力学模型均使用种子 $1$ 的随机策略采集 $20{,}000$ 条真实转移。输入为标准化的状态和动作，模型以均方误差拟合标准化的状态增量。每组使用三个单隐藏层模型，每个模型每次独立抽取 $512$ 条转移，优化 $500$ 步。隐藏层宽度为 $32$、$64$ 和 $128$，学习率均为 $10^{-3}$。
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.9\linewidth]{figures/q1_dynamics.pdf}
+  \caption{HalfCheetah 的动力学训练损失，每步对三个模型的归一化 MSE 取平均。宽度 $32$、$64$、$128$ 分别在第 $152$、$90$、$52$ 步首次低于 $0.2$。第 $500$ 步的损失分别为 $0.0754$、$0.0628$、$0.0591$。}
+  \label{fig:hw4-dynamics}
+\end{figure}
+
+\begin{lstlisting}[breaklines=true]
+for cfg in halfcheetah_0_iter halfcheetah_0_iter_hidden64 halfcheetah_0_iter_hidden128; do
+    python -u sjtuRL2026/scripts/run_hw4.py --no_gpu --seed 1 -cfg "experiments/mpc/$cfg.yaml"
+done
+\end{lstlisting}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Problem 2: Action Selection (MPC with Random Shooting)}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\begin{itemize}
+    \item Implement action selection using the learned dynamics model and a given reward function.
+    \item \textbf{Code files to fill in:}
+    \begin{itemize}
+        \item \path{sjtuRL2026/agents/model_based_agent.py}: the rest of the file, except for the CEM strategy in \verb|get_action|.
+    \end{itemize}
+    \item \textbf{Command:}
+\begin{lstlisting}
+python sjtuRL2026/scripts/run_hw4.py \
+    -cfg experiments/mpc/obstacles_1_iter.yaml
+\end{lstlisting}
+    \item The \verb|eval_return| should be greater than $-70$ after one iteration.
+\end{itemize}
+
+\subsection{Deliverables}
+
+Include this run in your PDF report and report your \verb|eval_return|.
+
+Obstacles 单轮实验的 \texttt{eval\_return} 为 $\mathbf{-45.46}$，取 $20$ 个评估回合的平均值。先采集 $5{,}000$ 条随机转移，进行 $20$ 步动力学更新。MPC 每次用三个模型评估 $1{,}000$ 条长度为 $10$ 的随机动作序列，按模型平均预测回报选出最优序列，执行首个动作后重新规划。
+
+\begin{lstlisting}[breaklines=true]
+python -u sjtuRL2026/scripts/run_hw4.py --no_gpu --seed 1 \
+    -cfg experiments/mpc/obstacles_1_iter.yaml
+\end{lstlisting}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Problem 3: On-Policy Data Collection and Iterative Training}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\begin{itemize}
+    \item MBRL algorithm with on-policy data collection and iterative model training.
+    \item No new code files to fill in. \verb|run_hw4.py| already aggregates collected data into a replay buffer.
+    \item \textbf{Commands:}
+\begin{lstlisting}
+python sjtuRL2026/scripts/run_hw4.py \
+    -cfg experiments/mpc/obstacles_multi_iter.yaml
+
+python sjtuRL2026/scripts/run_hw4.py \
+    -cfg experiments/mpc/reacher_multi_iter.yaml
+
+python sjtuRL2026/scripts/run_hw4.py \
+    -cfg experiments/mpc/halfcheetah_multi_iter.yaml
+\end{lstlisting}
+    \item Expected rewards: around $-25$ to $-20$ for obstacles, around $-300$ to $-250$ for reacher, and around $250$--$350$ for cheetah.
+\end{itemize}
+
+\subsection{Deliverables}
+
+Include the return plots for these runs in your PDF report.
+
+首轮用随机策略收集 $5{,}000$ 条真实转移。后续各轮由当前 MPC 控制器采集数据，加入回放池后重新训练动力学集成。Obstacles 每轮采集至少 $1{,}000$ 步，Reacher 和 HalfCheetah 各采集 $5{,}000$ 步。
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\linewidth]{figures/q3_iterative_mpc.pdf}
+  \caption{迭代 MPC 的平均评估回报。Obstacles 从 $-45.46$ 提升至 $-23.22$，Reacher 从 $-419.95$ 提升至 $-273.12$，HalfCheetah 从 $134.59$ 提升至 $391.04$。横轴为已采集的真实环境步数。}
+  \label{fig:hw4-iterative}
+\end{figure}
+
+\begin{lstlisting}[breaklines=true]
+for cfg in obstacles_multi_iter reacher_multi_iter halfcheetah_multi_iter; do
+    python -u sjtuRL2026/scripts/run_hw4.py --no_gpu --seed 1 -cfg "experiments/mpc/$cfg.yaml"
+done
+\end{lstlisting}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Problem 4: Hyperparameter Ablation}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\begin{itemize}
+    \item Compare the performance of your MBRL algorithm as a function of three hyperparameters: the number of models in your ensemble, the number of random action sequences considered during each action selection, and the MPC planning horizon.
+    \item \textbf{Command:}
+\begin{lstlisting}
+python sjtuRL2026/scripts/run_hw4.py \
+    -cfg experiments/mpc/reacher_ablation.yaml
+\end{lstlisting}
+    \item Modify (or make copies of) the YAML file to ablate each of the hyperparameters. For each hyperparameter, do at least 1 run with it increased and 1 with it decreased from the default (\textbf{7 runs total}).
+    \item Default values:
+    \begin{itemize}
+        \item \verb|ensemble_size: 3|
+        \item \verb|mpc_num_action_sequences: 1000|
+        \item \verb|mpc_horizon: 10|
+    \end{itemize}
+\end{itemize}
+
+\subsection{Deliverables}
+
+\begin{enumerate}
+    \item Include these runs and the corresponding results in your PDF report.
+    \item Include the following plots (as well as captions that describe your observed trends):
+    \begin{itemize}
+        \item Effect of ensemble size
+        \item Effect of the number of candidate action sequences
+        \item Effect of planning horizon
+    \end{itemize}
+    Be sure to include titles and legends on all of your plots.
+\end{enumerate}
+
+Reacher 的基线配置使用三个动力学模型、$1{,}000$ 条候选序列和 $10$ 步规划长度。每次只改一个参数，基线与六个变体均训练 $15$ 轮，最终采集 $16{,}200$ 个真实环境步。
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\linewidth]{figures/q4_reacher_ablation.pdf}
+  \caption{Reacher 消融实验。左图中，集成规模从 $1$ 增至 $5$，末轮回报从 $-287.11$ 升至 $-262.72$。中图中，候选序列由 $500$ 增至 $2{,}000$，末轮回报从 $-283.64$ 升至 $-260.36$。右图中，规划长度 $5$ 的末轮回报最高（$-251.99$），长度 $20$ 最低（$-310.81$）。三图的默认配置末轮回报均为 $-268.79$。}
+  \label{fig:hw4-ablation}
+\end{figure}
+
+更多模型可平滑单模型的预测波动，更多候选序列扩大了 MPC 的搜索范围。规划长度增大时，预测状态要反复作为下一步输入，误差逐步累积，使长序列的排序更难。
+
+\begin{lstlisting}[breaklines=true]
+for variant in "" _ensemble1 _ensemble5 _sequences500 _sequences2000 _horizon5 _horizon20; do
+    python -u sjtuRL2026/scripts/run_hw4.py --no_gpu --seed 1 \
+        -cfg "experiments/mpc/reacher_ablation$variant.yaml"
+done
+\end{lstlisting}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Problem 5: Cross-Entropy Method (CEM)}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\begin{itemize}
+    \item Compare the performance of MBRL with action selection performed by random-shooting and CEM.
+    \item \textbf{Code files to fill in:}
+    \begin{itemize}
+        \item \path{sjtuRL2026/agents/model_based_agent.py}: the CEM action selection strategy in \verb|get_action|.
+    \end{itemize}
+    \item \textbf{Command:}
+\begin{lstlisting}
+python sjtuRL2026/scripts/run_hw4.py \
+    -cfg experiments/mpc/halfcheetah_cem.yaml
+\end{lstlisting}
+    \item Expected rewards around $800$ or higher when using CEM on the cheetah env.
+    \item Try \verb|cem_num_iters| values of both \textbf{2 and 4}, and compare results.
+\end{itemize}
+
+\subsection{Deliverables}
+
+\begin{enumerate}
+    \item Include these runs and the corresponding results in your PDF report.
+    \item Include a plot comparing random shooting (from Problem 3) with CEM, as well as captions that describe how CEM affects results for different numbers of sampling iterations (2 vs.\ 4).
+\end{enumerate}
+
+CEM 每轮用预测回报最高的 $5$ 条序列更新采样分布，再用该分布采样下一批候选动作。实验使用 $15$ 步规划长度，每轮采样 $1{,}000$ 条序列。第 3 题的随机采样结果取前 $5$ 轮，与两组 CEM 按相同真实环境步数比较。
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.82\linewidth]{figures/q5_cem.pdf}
+  \caption{HalfCheetah 的动作序列搜索对比。到 $25{,}000$ 个环境步时，随机采样、CEM 迭代 $2$ 次和 $4$ 次的回报分别为 $365.36$、$523.74$ 和 $978.44$。在第 $2$ 至第 $5$ 轮评估中，两组 CEM 均高于随机采样，且迭代 $4$ 次的回报更高。}
+  \label{fig:hw4-cem}
+\end{figure}
+
+CEM 把采样集中到模型预测回报较高的区域。增加迭代次数会进一步缩小搜索范围，也会增加每次选动作所需的模型预测量。
+
+\begin{lstlisting}[breaklines=true]
+for cfg in halfcheetah_cem2 halfcheetah_cem; do
+    python -u sjtuRL2026/scripts/run_hw4.py --no_gpu --seed 1 -cfg "experiments/mpc/$cfg.yaml"
+done
+\end{lstlisting}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Problem 6: MBPO (Model-Based Policy Optimization)}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\begin{itemize}
+    \item Implement a variant of MBPO. We build on SAC from HW3 and use the learned model for generating additional samples. Three settings:
+    \begin{enumerate}
+        \item \textbf{Model-free SAC baseline:} no additional rollouts (\verb|mbpo_rollout_length: 0|).
+        \item \textbf{Dyna-style:} single-step rollouts (\verb|mbpo_rollout_length: 1|).
+        \item \textbf{MBPO:} 10-step rollouts (\verb|mbpo_rollout_length: 10|).
+    \end{enumerate}
+    \item \textbf{Code files to fill in:}
+    \begin{itemize}
+        \item \path{sjtuRL2026/scripts/run_hw4.py}: the \verb|collect_mbpo_rollout| function.
+    \end{itemize}
+    \item \textbf{Command:}
+\begin{lstlisting}
+python sjtuRL2026/scripts/run_hw4.py \
+    -cfg experiments/mpc/halfcheetah_mbpo.yaml \
+    --sac_config_file experiments/sac/halfcheetah_clipq.yaml
+\end{lstlisting}
+    \item Edit \path{experiments/sac/halfcheetah_clipq.yaml} to change \verb|mbpo_rollout_length|:
+    \begin{itemize}
+        \item \verb|mbpo_rollout_length: 0| $\rightarrow$ model-free SAC baseline
+        \item \verb|mbpo_rollout_length: 1| $\rightarrow$ Dyna-style
+        \item \verb|mbpo_rollout_length: 10| $\rightarrow$ full MBPO
+    \end{itemize}
+    \item Expected returns around $700$ or higher with full MBPO (rollout length of 10).
+\end{itemize}
+
+\subsection{Deliverables}
+
+\begin{enumerate}
+    \item Include these 3 runs and the corresponding comparison in your PDF report.
+    \item Include a plot to show a comparison between the 3 runs, and explain any trends you see.
+\end{enumerate}
+
+三组沿用 HW3 的 SAC 实现，各进行 $10$ 轮训练并采集 $50{,}000$ 个真实环境步。对 rollout 长度 $1$ 和 $10$，每次 SAC 更新前从真实回放池抽取起始状态，由 SAC 选择动作，取集成模型的平均预测作为下一状态，再用环境奖励函数计算回报。模型转移加入 SAC 回放池，动力学模型使用真实数据训练。长度 $0$ 的 SAC 只使用真实转移。
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\linewidth]{figures/q6_mbpo.pdf}
+  \caption{不同模型 rollout 长度的 HalfCheetah 评估回报。左图保留全部评估点，右图放大 $10{,}000$ 步及以后的部分，两图纵轴范围不同。横轴仅计真实环境步。}
+  \label{fig:hw4-mbpo}
+\end{figure}
+
+$35{,}000$ 步时，长度 $1$ 和 $10$ 的回报均已超过 $700$，无模型 SAC 为 $190.62$。到 $50{,}000$ 步，长度 $0$、$1$ 和 $10$ 的回报分别为 $677.29$、$812.36$ 和 $738.05$。模型转移让 SAC 在相同真实采样预算下利用更多训练数据。长度 $1$ 在本次运行中的末轮回报最高，单步展开可避免把前一步的模型预测误差继续传给后续预测。
+
+\begin{lstlisting}[breaklines=true]
+for cfg in halfcheetah_clipq halfcheetah_clipq_rollout1 halfcheetah_clipq_rollout10; do
+    python -u sjtuRL2026/scripts/run_hw4.py --no_gpu --seed 1 \
+        -cfg experiments/mpc/halfcheetah_mbpo.yaml \
+        --sac_config_file "experiments/sac/$cfg.yaml"
+done
+\end{lstlisting}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Submitting the report}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+Submit only one compiled PDF report to \textbf{HW4} on the course submission portal:
+\url{https://oc.sjtu.edu.cn/courses/95065/assignments}.
+You do not need to upload code, TensorBoard logs, experiment logs, datasets, or a separate \texttt{submit.zip} file.
+
+You may use this \texttt{hw4\_template.tex} file as your report template. No particular compiler is required. A simple workflow is to upload the \texttt{.tex} file to Overleaf, fill in your answers and figures, compile it on Overleaf, and submit the generated PDF. You do not need to submit the \texttt{.tex} source file.
+
+The following snippet is only an example. Replace the filename and caption with your own experiment plot. After uploading a plot image to a \texttt{figures/} folder in the same Overleaf project, you can insert it with:
+\begin{verbatim}
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.75\textwidth]{figures/reacher_return.png}
+    \caption{Return curve for the Reacher experiment.}
+    \label{fig:reacher-return}
+\end{figure}
+\end{verbatim}
+
+Your PDF report should be self-contained and include:
+\begin{itemize}
+    \item your answers to the analysis questions;
+    \item the dynamics-model training loss curves;
+    \item the MPC one-iteration \verb|eval_return|;
+    \item return plots for the iterative MBRL runs;
+    \item ablation plots for ensemble size, candidate action sequences, and planning horizon;
+    \item the random shooting vs.\ CEM comparison, including CEM iteration comparisons;
+    \item the MBPO comparison for SAC-only, Dyna-style, and full MBPO;
+    \item brief implementation notes describing the main changes you made and the commands and configurations used for each result.
+\end{itemize}
+
+The report should be clear enough for the teaching staff to understand and grade your results without inspecting your local code or log files.
+
+\section{Survey}
+\label{sec:survey}
+Please estimate, in minutes, for each section, how much time you spent (a) writing code and (b) waiting for the results. This will help us calibrate the difficulty for future homeworks.
+下表按分钟估计。实验用时由各运行目录名中的启动时间与末条标量日志的时间差计算，同题多组运行的时间相加。分析与实现栏按本科生完成推导、编写代码、调整配置和调试的时间粗略估计。
+
+\begin{center}
+\begin{tabular}{lrr}
+\hline
+题目 & 分析与实现估计（分钟） & 实验（分钟）\\
+\hline
+理论 2.1（替代模拟引理） & 25 & 0\\
+理论 2.2（误差界） & 40 & 0\\
+第 1 题（动力学模型） & 60 & $0.1$\\
+第 2 题（随机采样 MPC） & 45 & $0.8$\\
+第 3 题（迭代训练） & 20 & $401.6$\\
+第 4 题（消融实验） & 25 & $413.4$\\
+第 5 题（CEM） & 45 & $793.3$\\
+第 6 题（MBPO） & 60 & $62.8$\\
+\hline
+\end{tabular}
+\end{center}
+
+\end{document}

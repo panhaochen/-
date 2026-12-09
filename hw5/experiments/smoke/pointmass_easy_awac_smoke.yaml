@@ -1,0 +1,11 @@
+base_config: "awac"
+env_name: "PointmassEasy-v0"
+exp_name: "pointmass_easy_awac_smoke"
+dataset_name: "pointmass_easy_rnd_smoke"
+training_steps: 100
+batch_size: 32
+temperature: 10.0
+hidden_size: 32
+num_layers: 1
+actor_hidden_size: 32
+actor_num_layers: 1

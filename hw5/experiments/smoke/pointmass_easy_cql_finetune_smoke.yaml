@@ -1,0 +1,10 @@
+base_config: "cql"
+env_name: "PointmassEasy-v0"
+exp_name: "pointmass_easy_cql_finetune_smoke"
+dataset_name: "pointmass_easy_rnd_smoke"
+total_steps: 100
+offline_steps: 50
+batch_size: 32
+cql_alpha: 0.1
+hidden_size: 32
+num_layers: 1

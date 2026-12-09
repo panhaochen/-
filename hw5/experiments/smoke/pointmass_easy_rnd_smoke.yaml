@@ -1,0 +1,11 @@
+base_config: "rnd"
+env_name: "PointmassEasy-v0"
+exp_name: "pointmass_easy_rnd_smoke"
+dataset_name: "pointmass_easy_rnd_smoke"
+total_steps: 200
+batch_size: 32
+rnd_weight: 1.0
+hidden_size: 32
+num_layers: 1
+rnd_network_hidden_size: 32
+rnd_network_num_layers: 1

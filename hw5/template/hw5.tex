@@ -1,0 +1,305 @@
+﻿\documentclass[UTF8,scheme=plain]{ctexart}
+\usepackage{xcolor}
+\usepackage{titleps}
+\usepackage[letterpaper, margin=0.95in]{geometry}
+\usepackage{url}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{wrapfig}
+\usepackage{float}
+\usepackage{mathtools}
+\usepackage{enumitem}
+\usepackage{tabu}
+\usepackage{parskip}
+\usepackage{natbib}
+\usepackage{amsmath}
+\usepackage{bbm}
+\usepackage{comment}
+\usepackage{listings}
+\usepackage{graphicx}
+
+\newcommand{\xb}{\mathbf{x}}
+\newcommand{\yb}{\mathbf{y}}
+\newcommand{\wb}{\mathbf{w}}
+\newcommand{\Xb}{\mathbf{X}}
+\newcommand{\Yb}{\mathbf{Y}}
+\newcommand{\tr}{^T}
+\newcommand{\hb}{\mathbf{h}}
+\newcommand{\Hb}{\mathbf{H}}
+\def\D{\mathcal{D}}
+\def\S{\mathcal{S}}
+\def\A{\mathcal{A}}
+\def\s{\mathbf{s}}
+\def\a{\mathbf{a}}
+\def\E{\mathbb{E}}
+\def\R{\mathcal{R}}
+\def\RR{\mathbb{R}}
+\def\pib{\pi_{\beta}}
+
+
+\usepackage{hyperref}
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue,
+    filecolor=blue,      
+    urlcolor=blue,
+    pdftitle={2026 Fall HW5},
+    citecolor=blue,
+}
+
+\DeclareFontShape{OT1}{cmtt}{bx}{n}{<5><6><7><8><9><10><10.95><12><14.4><17.28><20.74><24.88>cmttb10}{}
+
+
+\usepackage{forest}
+
+
+\usepackage{todonotes}
+\usepackage{forest}
+\definecolor{light-yellow}{HTML}{FFE5CC}
+
+\newpagestyle{ruled}
+{\sethead{增强学习2班}{HW5: Exploration and Offline RL}{Fall 2026}\headrule
+  \setfoot{}{\thepage}{}}
+\pagestyle{ruled}
+
+\renewcommand\makeheadrule{\color{black}\rule[-.75\baselineskip]{\linewidth}{0.4pt}}
+\renewcommand*\footnoterule{}
+
+\begin{document}
+\lstset{breaklines=true,basicstyle = \small\ttfamily,columns=fullflexible,
+backgroundcolor = \color{light-yellow}
+}
+
+\begin{center}
+    {\Large Assignment 5: Exploration Strategies and Offline Reinforcement Learning} \\
+    \vspace{.25cm}
+    \textbf{2026 秋季 · 增强学习2班。在本班 Canvas 的 HW5 提交一份编译成功的 PDF 报告，不限制编译器。不交代码、数据、日志或 TeX 源文件。截止时间见 Canvas。} \\
+    \vspace{.15cm}
+    提交入口：\url{https://oc.sjtu.edu.cn/courses/95065/assignments} \\
+\end{center}
+
+\section{Coding}
+\label{sec:coding}
+This section requires you to implement and evaluate a pipeline for exploration and offline learning. You will first implement an exploration method called random network distillation (RND) and collect data using this exploration procedure, then perform offline training on the data collected via RND using conservative Q-learning (CQL), Advantage Weighted Actor Critic (AWAC), and Implicit Q-Learning (IQL). 
+This assignment will be easier to run on a CPU as we will be using gridworld domains of varying difficulties to train our agents. 
+
+The questions will require you to perform multiple runs of offline RL training, which can take quite a long time as we ask you to analyze the empirical significance of specific hyperparameters and thus sweep over them. Furthermore, depending on your implementation, you may find it necessary to tweak some of the parameters, such as learning rates or exploration schedules, which can also be very time consuming. We would $\textbf{highly}$ recommend starting early on the coding to allocate enough time to finish the assignment effectively.
+
+\subsection{Experiment requirements}
+\begin{itemize}
+    \item \textbf{Seeds:} 每项必做实验至少使用 1 个随机种子，并在报告中注明所用种子（默认值为 1）。如果结果与预期不符，可以保持数据和其他实验设置不变，更换随机种子重复实验，以判断现象是否稳定。若复跑，请报告各次结果或其均值及波动，不要只选符合预期的一次。
+    \item \textbf{Smoke tests:} Short configs are provided in \texttt{experiments/smoke/}. Run them before the full experiments to verify that your implementations execute without errors. Smoke-test results must not be used as report results.
+    \item \textbf{Parallel execution:} After the necessary RND datasets have been generated, independent offline experiments and hyperparameter settings may be run in parallel. Use distinct config and dataset names and stay within your machine's resource limits.
+\end{itemize}
+
+\subsection{File overview}
+The starter code for this assignment can be found at
+
+\begin{center}
+\url{https://oc.sjtu.edu.cn/courses/95065/assignments} \\
+\end{center}
+\vspace{.35cm}
+
+All files needed to run your code are in the \texttt{hw5} folder. 
+You will be writing new code in the following agent files:
+\begin{itemize}
+\item \texttt{random\_agent.py}
+\item \texttt{rnd\_agent.py}
+\item \texttt{dqn\_agent.py}
+\item \texttt{cql\_agent.py}
+\item \texttt{awac\_agent.py}
+\item \texttt{iql\_agent.py}
+\end{itemize}
+You will also complete the offline-to-online transition in
+\texttt{sjtuRL2026/scripts/run\_hw5\_finetune.py}.
+
+
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=0.32\textwidth]{easy.png}~
+    \includegraphics[width=0.32\textwidth]{medium.png}~
+    \includegraphics[width=0.32\textwidth]{hard.png}
+    \vspace{-10pt}
+    \caption{Figures depicting the \texttt{easy} (left), \texttt{medium} (middle) and \texttt{hard} (right) environments.}
+    \vspace{-10pt}
+\end{figure}
+\subsection{Environments}
+Unlike previous assignments, we will consider some stochastic dynamics, discrete-action gridworld environments in this assignment. The three gridworld environments you will need for the graded part of this assignment are of varying difficulty: \texttt{easy}, \texttt{medium} and \texttt{hard}. A picture of these environments is shown below. The easy environment requires following two hallways with a right turn in the middle. The medium environment is a maze requiring multiple turns. The hard environment is a four-rooms task which requires navigating between multiple rooms through narrow passages to reach the goal location.
+
+\subsection{Random Network Distillation (RND) Algorithm}
+A common way of doing exploration is to visit states with a large prediction error of some quantity, for instance, the TD error or even random functions. The RND algorithm, as covered in Lecture 13, aims at encouraging exploration by asking the exploration policy to more frequently undertake transitions where the prediction error of a random neural network function is high. Formally, let ${f}_\theta^*(s')$ be a randomly chosen vector-valued function represented by a neural network. RND trains another neural network, $\hat{f}_\phi(s')$ to match the predictions of $f^*_\theta(s')$ under the distribution of datapoints in the buffer, as shown below:
+\begin{equation}
+    \phi^* = \arg \min_\phi~ \mathbb{E}_{s, a, s' \sim \mathcal{D}} \left[\underbrace{||\hat{f}_\phi(s') - f^*_\theta(s')||}_{\mathcal{E}_\phi(s')} \right].
+\end{equation}
+If a transition $(s, a, s')$ is in the distribution of the data buffer, the prediction error $\mathcal{E}_\phi(s')$ is expected to be small. On the other hand, for unseen states it is expected to be large. In this assignment, the prediction error is used directly as an intrinsic reward, and a single DQN critic learns the return under this intrinsic reward.
+
+In this problem, we represent the random functions utilized by RND, $f^*_\theta(s')$ and $\hat{f}_\phi(s')$ via random neural networks. To prevent the neural networks from having zero prediction error right from the beginning, we initialize the target $f^*_\theta$ using an alternative initialization scheme in \verb+agents/rnd_agent.py+. 
+
+\subsection{Conservative Q-Learning (CQL) Algorithm}
+For the first portion of the offline RL part of this assignment, we will implement the conservative Q-learning (CQL) algorithm. The goal of CQL is to preventing overestimation of the policy value. In order to do that, a conservative, lower-bound Q-function is learned by additionally minimizing Q-values alongside a standard Bellman error objective. This is done by augmenting the Q-function training with a regularizer that minimizes the soft-maximum of the Q-values $\log \left( \sum_{a} \exp(Q(s, a)) \right)$ and maximizes the Q-value on the state-action pair seen in the dataset, $Q(s, a)$. The overall CQL objective is given by the standard TD error objective augmented with the CQL regularizer weighted by $\alpha$: $\alpha \left[\frac{1}{N}\sum_{i=1}^N \left(\log\left(\sum_{a} \exp(Q(s_i, a))\right) - Q(s_i, a_i) \right) \right]$. You will tweak this value of $\alpha$ in later questions in this assignment.  
+
+\subsection{Advantage Weighted Actor Critic (AWAC) Algorithm}
+For the second portion of the offline RL part of this assignment, we will implement the AWAC algorithm. This augments the training of the policy by utilizing the following actor update:
+
+\begin{equation}
+    \theta \leftarrow \arg \max_\theta~ \mathbb{E}_{s, a \sim \mathcal{B}} \left[\log \pi_{\theta}(a|s) \exp(\frac{1}{\lambda} \mathcal{A}^{\pi_{k}}(s,a)) \right].
+\end{equation}
+
+This update is similar to weighted behavior cloning (which it resolves to if the Q function is degenerate). But with a well-formed Q estimate, we weight the policy towards selecting actions that are high under our learnt q function. In the update above, the agent regresses onto high-advantage actions with a large weight, while almost ignoring low-advantage actions. This actor update amounts to weighted maximum likelihood (i.e., supervised learning), where the targets are obtained by re-weighting the state-action pairs observed in the current dataset
+by the predicted advantages from the learned critic, without
+explicitly learning any parametric behavior model, simply
+sampling (s, a) from the replay buffer $\beta$. 
+
+The Q function is learnt with a Temporal Difference (TD) Loss. The objective can be found below.
+\begin{equation}
+    \mathbb{E}_{D}[(Q(s,a) - (r(s,a) + \gamma\mathbb{E}_{a' \sim \pi}[Q_{\phi_{k-1}}(s',a')]))^2]
+\end{equation}
+
+Note that next actions $a'$ are sampled from the learned policy $\pi$, meaning that OOD actions will not be sampled if $\pi$ does a good job of fitting the (weighted) behavior policy.
+
+\subsection{Implicit Q-Learning (IQL) Algorithm}
+
+For the second portion of the offline RL part of this assignment, we will implement the IQL algorithm. IQL decouples the problem of learning the critic from the policy learning by using an \textit{implicit} Bellman backup rather than explicitly considering the backup under a particular policy. It does this by learning an \textit{expectile} of $Q$, which is a statistic similar to a quantile. This is a ``soft'' version of the \textit{maximum} value attained by a distribution. For a random variable $X$, the expectile $m_\tau(X)$ is given as to minimize the following:
+\[\arg \min_{m_\tau} \mathbb{E}_{x \sim X}[L_2(x - m_\tau)], L_2^\tau(\mu) = |\tau - \mathbbm{1}\{ \mu \le 0 \} |\mu^2\]
+This backup will act optimistically with respect to actions taken in the dataset. To avoid being optimistic to \textit{state} transitions, we need to learn a separate value function $V(s)$ that performs the optimism, then regress $Q(s, a) \gets r + \gamma V(s')$ with a regular MSE loss. All together:
+\begin{equation}
+    L_V(\phi) =  \mathbb{E}_{(s,a) \sim D}[L_2^\tau(Q_\theta(s,a) - V_\phi(s))]
+\end{equation}
+
+\begin{equation}
+    L_Q(\theta) =  \mathbb{E}_{(s,a,s') \sim D}[(r(s,a) + \gamma V_\phi(s') - Q_\theta(s,a))^2]
+\end{equation}
+
+Note that the critic learning process has two nice properties:
+\begin{enumerate}
+    \item It never queries out-of-distribution actions (e.g. actions $a'$ from an arbitrary policy), which completely avoids the OOD overestimation issue.
+    \item It can be conducted without an actor update, so if you want you can first train a critic and then only train the actor at the end.
+\end{enumerate}
+
+The actor update is decoupled from the critic update (hence \textit{implicit} $Q$-learning), and is learned with the same objective as AWAC:
+\begin{equation}
+    L_\pi(\psi) = -\mathbb{E}_{s, a \sim \mathcal{B}} \left[\log \pi_{\psi}(a|s) \exp(\frac{1}{\lambda} \mathcal{A}^{\pi_{k}}(s,a)) \right].
+\end{equation}
+
+\subsection{Relevant Literature}
+For more details about the algorithmic implementation, feel free to refer to the following papers: \href{https://arxiv.org/abs/2006.04779}{Conservative Q-Learning for Offline Reinforcement Learning (CQL)}, \href{https://arxiv.org/abs/2006.09359}{Accelerating Online Reinforcement Learning with Offline Datasets (AWAC)}, \href{https://arxiv.org/abs/1810.12894}{Offline Reinforcement Learning with Implicit Q-Learning (IQL)}, and \href{https://arxiv.org/abs/2110.06169}{Exploration by Random Network Distillation (RND)}.
+
+\subsection{Implementation}
+The first part in this assignment is to implement a working version of Random Network Distillation. The default code will run the \texttt{easy} environment with reasonable hyperparameter settings. Look for the \texttt{\# TODO(student)} markers in the files listed above for detailed implementation instructions.
+\subsection{Evaluation}
+
+Once you have a working implementation of RND, CQL, AWAC, and IQL, you should prepare a PDF report. The report should consist of one figure for each question below. You should submit only the generated PDF; do not upload code, datasets, logs, or a separate zip file.
+
+\section{Exploration}
+In RL, our agent needs to see high-reward transitions at some point during training to understand that they exist. Your previous assignments (PG, DQN, SAC) have just used random exploration, possibly with some state-dependent noise (like in SAC). Here, you'll instead implement a policy that explicitly maximizes state coverage to explore the entire space.
+
+Later, we'll use data collected from these exploration policies with several different offline RL algorithms.
+
+\subsection{Running a random policy}
+Just to get a sense for the three environments, implement \verb+get_action+ for the \verb+RandomAgent+ in \verb+random_agent.py+. Run the random policy to generate random exploration in each of the three environments:
+\begin{lstlisting}[language=bash]
+python sjtuRL2026/scripts/run_hw5_explore.py \
+    -cfg experiments/exploration/pointmass_easy_random.yaml \
+    --dataset_dir datasets/
+python sjtuRL2026/scripts/run_hw5_explore.py \
+    -cfg experiments/exploration/pointmass_medium_random.yaml \
+    --dataset_dir datasets/
+python sjtuRL2026/scripts/run_hw5_explore.py \
+    -cfg experiments/exploration/pointmass_hard_random.yaml \
+    --dataset_dir datasets/
+\end{lstlisting}
+These scripts save final dataset visualizations in \verb+exploration_visualization/+ and intermediate scalar logs and figures under \verb+data/+. Include the final dataset visualization in your report.
+
+\subsection{Random Network Distillation}
+\textbf{What you will implement}: the RND algorithm for exploration. You will need to change \verb+sjtuRL2026/agents/rnd_agent.py+. In addition, you should also thoroughly read through the training scheme in \verb+run_hw5_explore.py+. It's very similar to the DQN training scheme you implemented in HW3.
+
+Implement the RND prediction network update and use its prediction error as the intrinsic reward for DQN. The provided exploration schedule uses an epsilon-greedy policy with respect to the intrinsic-reward critic.
+
+The experiment logs contain visualizations of RND error computed at each point in the environment as well as a scatter plot of visited states. As exploration progresses, a working RND algorithm should accumulate low error in all reachable states and high error in unreachable states (e.g. walls).
+
+First, make sure your RND implementation works in the easy environment. Then, run it in all three environments:
+\begin{lstlisting}[language=bash]
+python sjtuRL2026/scripts/run_hw5_explore.py \
+    -cfg experiments/exploration/pointmass_easy_rnd.yaml \
+    --dataset_dir datasets/
+python sjtuRL2026/scripts/run_hw5_explore.py \
+    -cfg experiments/exploration/pointmass_medium_rnd.yaml \
+    --dataset_dir datasets/
+python sjtuRL2026/scripts/run_hw5_explore.py \
+    -cfg experiments/exploration/pointmass_hard_rnd.yaml \
+    --dataset_dir datasets/
+\end{lstlisting}
+
+Again, include the visualizations in your final report. \textbf{These visualizations, particularly the RND error map, will be very helpful for debugging!}
+
+\section{Offline RL}
+
+\subsection{CQL}
+Now that we have implemented RND for collecting exploration data that is (likely) useful for performing exploitation, we will perform offline RL on this dataset and see how close the resulting policy is to the optimal policy. To begin, you will implement the conservative Q-learning algorithm in this \verb+sjtuRL2026/agents/cql_agent.py+.
+
+Then, run both a standard DQN agent and your new CQL agent in the offline setting with the datasets you collected earlier.
+
+\begin{lstlisting}[language=bash]
+python sjtuRL2026/scripts/run_hw5_offline.py \
+  -cfg experiments/offline/pointmass_easy_dqn.yaml \
+  --dataset_dir datasets
+
+python sjtuRL2026/scripts/run_hw5_offline.py \
+  -cfg experiments/offline/pointmass_easy_cql.yaml \
+  --dataset_dir datasets
+
+python sjtuRL2026/scripts/run_hw5_offline.py \
+  -cfg experiments/offline/pointmass_medium_dqn.yaml \
+  --dataset_dir datasets
+
+python sjtuRL2026/scripts/run_hw5_offline.py \
+  -cfg experiments/offline/pointmass_medium_cql.yaml \
+  --dataset_dir datasets
+\end{lstlisting}
+
+On the Medium environment, run the CQL sweep with exactly $\alpha \in \{0, 0.1, 1, 10\}$. Show both resulting $Q$-values and evaluation performances in a plot. In the caption, describe how the $\alpha$ parameter affects training and performance in offline RL.
+
+\subsection{Policy Constraint Methods: IQL and AWAC}
+While CQL learns an actor via a modification to actor-critic algorithms like DQN that regularizes actions towards those found in the dataset by decreasing OOD $Q$-values, AWAC learns an in-distribution policy directly by performing weighted behavior cloning on the dataset.
+
+Implement AWAC in \verb+sjtuRL2026/agents/awac_agent.py+, and IQL in \verb+sjtuRL2026/agents/iql_agent.py+. Compare them using the IQL and AWAC configuration files in the \verb+experiments+ directory. Report evaluation curves for both approaches. On Hard, compare IQL and AWAC with the DQN and CQL baselines using the same dataset. See the accompanying writeup for commands.
+
+\subsection{Data ablations}
+Finally, compare the performance of offline RL under several different sizes of dataset. Choose exactly one environment, either Medium or Hard. On that environment, run RND with \verb+total_steps+ 1000, 5000, 10000, and 20000, creating a new dataset for each variation. Then, train a CQL agent on each dataset and report its performance as well as evaluation curves. You do not need to repeat this ablation on both environments.
+
+\section{Online Fine-Tuning}
+So far we only support training an algorithm purely offline, using data collected in a previous run. In \verb+run_hw5_finetune.py+, implement online fine-tuning by first loading an offline dataset and taking a fixed number of training steps with an offline RL algorithm of your choice (IQL, CQL, or AWAC) and then switching to online learning while keeping all of the data in the dataset to initialize your replay buffer.
+
+Report results as evaluation returns, clearly indicating the point at which online fine-tuning begins. An example configuration is provided for you in \verb+experiments/finetuning/pointmass_hard_cql_finetune.yaml+.
+
+With online fine-tuning, your policy should be able to (stably) reach high reward (at least -20) on \verb+PointmassHard-v0+.
+
+\section{Submitting the report}
+Submit only one PDF report to \textbf{HW5} on the course submission portal:
+\url{https://oc.sjtu.edu.cn/courses/95065/assignments}.
+You do not need to upload code, logs, datasets, or a separate \texttt{submit.zip} file.
+
+You may use this \texttt{hw5.tex} file as your report template. A simple workflow is to upload the \texttt{.tex} file to Overleaf, fill in your answers and figures, compile it on Overleaf, and submit the generated PDF. You do not need to submit the \texttt{.tex} source file.
+
+The following snippet is only an example. Replace the filename and caption with your own experiment plot. After uploading a plot image to a \texttt{figures/} folder in the same Overleaf project, you can insert it with:
+\begin{verbatim}
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.75\textwidth]{figures/cql_eval_curve.png}
+    \caption{Evaluation return curve for CQL.}
+    \label{fig:cql-eval}
+\end{figure}
+\end{verbatim}
+
+Your PDF report should be self-contained and include:
+\begin{itemize}
+    \item the required exploration visualizations for random exploration and RND;
+    \item the required offline RL plots and comparisons for CQL, IQL, AWAC, and DQN;
+    \item the dataset-size ablation results;
+    \item the online fine-tuning evaluation curve, clearly marking where online fine-tuning begins;
+    \item brief implementation notes describing the main changes you made and the commands/configurations used to generate each result.
+\end{itemize}
+
+The report should be clear enough for the teaching staff to understand and grade your results without inspecting your local code or log files.
+
+\end{document}

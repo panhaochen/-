@@ -1,0 +1,8 @@
+numpy<2.0
+gym==0.25.2
+matplotlib==3.5.3
+networkx==2.8.8
+opencv-python==4.6.0.66
+pyyaml==6.0.1
+torch==1.13.1
+tqdm==4.66.1
