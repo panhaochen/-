@@ -1,0 +1,42 @@
+Gym has been unmaintained since 2022 and does not support NumPy 2.0 amongst other critical functionality.
+Please upgrade to Gymnasium, the maintained drop-in replacement of Gym, or contact the authors of your software and request that they upgrade.
+See the migration guide at https://gymnasium.farama.org/introduction/migration_guide/ for additional information.
+/Users/panhaochen/miniconda3/envs/conda/lib/python3.10/site-packages/matplotlib/fontconfig_pattern.py:66: PyparsingDeprecationWarning: 'setParseAction' deprecated - use 'set_parse_action'
+  ).setParseAction(self._family)
+/Users/panhaochen/miniconda3/envs/conda/lib/python3.10/site-packages/matplotlib/fontconfig_pattern.py:127: PyparsingDeprecationWarning: 'parseString' deprecated - use 'parse_string'
+  self._parser.parseString(pattern)
+/Users/panhaochen/miniconda3/envs/conda/lib/python3.10/site-packages/matplotlib/fontconfig_pattern.py:134: PyparsingDeprecationWarning: 'resetCache' deprecated - use 'reset_cache'
+  self._parser.resetCache()
+/Users/panhaochen/miniconda3/envs/conda/lib/python3.10/site-packages/matplotlib/_mathtext.py:30: PyparsingDeprecationWarning: 'enablePackrat' deprecated - use 'enable_packrat'
+  ParserElement.enablePackrat()
+In /Users/panhaochen/miniconda3/envs/conda/lib/python3.10/site-packages/matplotlib/mpl-data/stylelib/classic.mplstyle: 'parseString' deprecated - use 'parse_string'
+In /Users/panhaochen/miniconda3/envs/conda/lib/python3.10/site-packages/matplotlib/mpl-data/stylelib/classic.mplstyle: 'resetCache' deprecated - use 'reset_cache'
+########################
+logging outputs to  /Users/panhaochen/Desktop/Reinforcement_Learning_SJTU/hw5/sjtuRL2026/scripts/../../data/hw5_explore_section3_medium_rnd_n1000_12-12-2026_10-24-44
+########################
+
+======================================================================
+Exploration
+
+Generating the dataset for the PointmassMedium-v0 environment using algorithm rnd.
+The results will be stored in datasets.
+======================================================================
+
+Using CPU.
+/Users/panhaochen/miniconda3/envs/conda/lib/python3.10/site-packages/gym/spaces/box.py:128: UserWarning: [33mWARN: Box bound precision lowered by casting to float64[0m
+  logger.warn(f"Box bound precision lowered by casting to {self.dtype}")
+/Users/panhaochen/miniconda3/envs/conda/lib/python3.10/site-packages/gym/core.py:317: DeprecationWarning: [33mWARN: Initializing wrapper in old step API which returns one bool instead of two. It is recommended to set `new_step_api=True` to use new step API. This will be the default behaviour in future.[0m
+  deprecation(
+/Users/panhaochen/miniconda3/envs/conda/lib/python3.10/site-packages/gym/wrappers/step_api_compatibility.py:39: DeprecationWarning: [33mWARN: Initializing environment in old step API which returns one bool instead of two. It is recommended to set `new_step_api=True` to use new step API. This will be the default behaviour in future.[0m
+  deprecation(
+/Users/panhaochen/miniconda3/envs/conda/lib/python3.10/site-packages/gym/utils/passive_env_checker.py:190: UserWarning: [33mWARN: Future gym versions will require that `Env.reset` can be passed `return_info` to return information from the environment resetting.[0m
+  logger.warn(
+/Users/panhaochen/miniconda3/envs/conda/lib/python3.10/site-packages/gym/utils/passive_env_checker.py:195: UserWarning: [33mWARN: Future gym versions will require that `Env.reset` can be passed `options` to allow the environment initialisation to be passed additional information.[0m
+  logger.warn(
+  0%|          | 0/1000 [00:00<?, ?it/s]/Users/panhaochen/miniconda3/envs/conda/lib/python3.10/site-packages/gym/utils/passive_env_checker.py:227: DeprecationWarning: [33mWARN: Core environment is written in old step API which returns one bool instead of two. It is recommended to rewrite the environment with new step API. [0m
+  logger.deprecation(
+/Users/panhaochen/miniconda3/envs/conda/lib/python3.10/site-packages/gym/utils/passive_env_checker.py:233: DeprecationWarning: `np.bool8` is a deprecated alias for `np.bool_`.  (Deprecated NumPy 1.24)
+  if not isinstance(done, (bool, np.bool8)):
+  0%|          | 1/1000 [00:00<07:08,  2.33it/s]  4%|▍         | 38/1000 [00:00<00:10, 93.89it/s]  7%|▋         | 73/1000 [00:00<00:05, 160.81it/s] 11%|█         | 108/1000 [00:00<00:04, 211.39it/s] 14%|█▍        | 145/1000 [00:00<00:03, 253.95it/s] 18%|█▊        | 179/1000 [00:00<00:02, 274.66it/s] 21%|██        | 212/1000 [00:01<00:02, 288.88it/s] 25%|██▍       | 246/1000 [00:01<00:02, 302.83it/s] 28%|██▊       | 281/1000 [00:01<00:02, 314.90it/s] 32%|███▏      | 315/1000 [00:01<00:02, 320.68it/s] 35%|███▌      | 350/1000 [00:01<00:01, 328.07it/s] 39%|███▊      | 386/1000 [00:01<00:01, 336.19it/s] 42%|████▏     | 421/1000 [00:01<00:01, 339.01it/s] 46%|████▌     | 456/1000 [00:01<00:01, 337.55it/s] 49%|████▉     | 491/1000 [00:01<00:01, 337.11it/s] 52%|█████▎    | 525/1000 [00:01<00:01, 333.21it/s] 56%|█████▌    | 559/1000 [00:02<00:01, 308.43it/s] 59%|█████▉    | 594/1000 [00:02<00:01, 317.54it/s] 63%|██████▎   | 627/1000 [00:02<00:01, 318.19it/s] 66%|██████▌   | 660/1000 [00:02<00:01, 321.24it/s] 69%|██████▉   | 693/1000 [00:02<00:00, 322.96it/s] 73%|███████▎  | 726/1000 [00:02<00:00, 309.20it/s] 76%|███████▌  | 758/1000 [00:02<00:00, 305.55it/s] 79%|███████▉  | 790/1000 [00:02<00:00, 307.90it/s] 82%|████████▏ | 822/1000 [00:02<00:00, 309.54it/s] 86%|████████▌ | 855/1000 [00:03<00:00, 312.90it/s] 89%|████████▊ | 887/1000 [00:03<00:00, 301.55it/s] 92%|█████████▏| 919/1000 [00:03<00:00, 305.78it/s] 95%|█████████▌| 953/1000 [00:03<00:00, 313.26it/s] 99%|█████████▊| 987/1000 [00:03<00:00, 318.93it/s]100%|██████████| 1000/1000 [00:03<00:00, 286.21it/s]
+Saved dataset to datasets/pointmass_medium_rnd_n1000_seed1.pkl
+Saved final heatmap to exploration_visualization/section3_medium_rnd_n1000.png

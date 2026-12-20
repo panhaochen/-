@@ -1,0 +1,18 @@
+{
+  "hard_start": [
+    2,
+    2
+  ],
+  "hard_goal": [
+    20,
+    20
+  ],
+  "goal_radius": 2,
+  "action_amplitude": 1,
+  "action_noise_std": 0.5,
+  "max_episode_steps": 100,
+  "minimum_noiseless_steps": 34,
+  "max_expected_positive_coordinate_sum_increment": 1.2037164915091312,
+  "expected_return_upper_bound": -20.447714910200965,
+  "derivation": "Let p be success probability and T episode length. E[T]>=100(1-p)+p. At success x+y>=40-2sqrt(2), at failure x+y>=0; initially x+y=4. Conditional expected coordinate-sum increment <= M=E[(1+N(0,.5^2))_+]+E[N(0,.5^2)_+]. Hence E[T]>=(p*(40-2sqrt(2))-4)/M. Reward R=-T+1_success. Maximize min(-100*(1-p), p-(p*(40-2sqrt(2))-4)/M) over p in [0,1]."
+}

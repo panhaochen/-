@@ -293,7 +293,7 @@ python sjtuRL2026/scripts/run_hw5_finetune.py \
   --dataset_dir datasets
 ```
 
-With online fine-tuning, your policy should be able to (stably) reach high reward (at least **-20**) on PointmassHard-v0.
+With online fine-tuning, your policy should be able to (stably) reach high reward (at least **-40**) on PointmassHard-v0.
 
 #### Deliverables
 

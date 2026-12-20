@@ -25,11 +25,8 @@ MAX_NVIDEO = 2
 
 def visualize(env: Pointmass, agent, observations: torch.Tensor):
     import matplotlib.pyplot as plt
-    fig = plt.figure(figsize=(10, 10))
-
     num_subplots = agent.num_aux_plots() + 1 if hasattr(agent, "num_aux_plots") else 1
-
-    axes = fig.subplots(1, num_subplots)
+    fig, axes = plt.subplots(1, num_subplots, figsize=(5 * num_subplots, 4.5), constrained_layout=True)
     ax = axes[0] if num_subplots > 1 else axes
     env.plot_walls(ax)
     ax.scatter(
@@ -42,7 +39,10 @@ def visualize(env: Pointmass, agent, observations: torch.Tensor):
 
     env.plot_keypoints(ax)
 
-    ax.axis("equal")
+    ax.set_aspect("equal", adjustable="box")
+    ax.set_title("Visited states")
+    ax.set_xlabel("x")
+    ax.set_ylabel("y")
 
     if hasattr(agent, "plot_aux"):
         agent.plot_aux(axes[1:])
@@ -58,6 +58,8 @@ def run_training_loop(config: dict, logger: Logger, args: argparse.Namespace):
 
     # make the gym environment
     env = config["make_env"]()
+    eval_env = config["make_env"]()
+    env_pointmass: Pointmass = env.unwrapped
     exploration_schedule = config.get("exploration_schedule", None)
     discrete = isinstance(env.action_space, gym.spaces.Discrete)
 
@@ -139,7 +141,7 @@ def run_training_loop(config: dict, logger: Logger, args: argparse.Namespace):
         if step % args.eval_interval == 0:
             # Evaluate
             trajectories = utils.sample_n_trajectories(
-                env,
+                eval_env,
                 agent,
                 args.num_eval_trajectories,
                 ep_len,
@@ -184,6 +186,16 @@ def run_training_loop(config: dict, logger: Logger, args: argparse.Namespace):
     filename = os.path.join(output_dir, f"{config['log_name']}.png")
     fig.savefig(filename)
     print("Saved final heatmap to", filename)
+    if isinstance(agent, torch.nn.Module):
+        checkpoint_file = os.path.join(output_dir, f"{config['log_name']}.pt")
+        torch.save({"agent_state_dict": agent.state_dict(), "seed": args.seed,
+                    "config_file": args.config_file, "total_steps": config["total_steps"]},
+                   checkpoint_file)
+    import matplotlib.pyplot as plt
+    plt.close(fig)
+    env.close()
+    eval_env.close()
+    logger.close()
 
 
 banner = """
@@ -210,6 +222,7 @@ def main():
 
     parser.add_argument("--use_reward", action="store_true")
     parser.add_argument("--dataset_dir", type=str, required=True)
+    parser.add_argument("--run_name", type=str, default=None)
 
     args = parser.parse_args()
 
@@ -217,6 +230,8 @@ def main():
     logdir_prefix = "hw5_explore_"  # keep for autograder
 
     config = make_config(args.config_file)
+    if args.run_name is not None:
+        config["log_name"] = args.run_name
     logger = make_logger(logdir_prefix, config)
 
     os.makedirs(args.dataset_dir, exist_ok=True)

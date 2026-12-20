@@ -1,0 +1,114 @@
+{
+  "hard_awac": {
+    "final_step": 200000,
+    "final_return": -100.0,
+    "final_episode_std": 0.0,
+    "final_batch_q": -16.53888702392578,
+    "dataset_sha256": "b74fb0cf1075d74240746656778fc76cb748ea082271273590b03fd631e82fbd"
+  },
+  "hard_iql": {
+    "final_step": 200000,
+    "final_return": -100.0,
+    "final_episode_std": 0.0,
+    "final_batch_q": -12.352090835571289,
+    "dataset_sha256": "b74fb0cf1075d74240746656778fc76cb748ea082271273590b03fd631e82fbd"
+  },
+  "easy_dqn": {
+    "final_step": 100000,
+    "final_return": -12.0,
+    "final_episode_std": 2.0493900775909424,
+    "final_batch_q": -7.662307262420654,
+    "dataset_sha256": "7c018f9cd3435420c8142095e72eb6fbd6db582bc8d46a2c4cde33db86e0fe55"
+  },
+  "hard_cql": {
+    "final_step": 200000,
+    "final_return": -100.0,
+    "final_episode_std": 0.0,
+    "final_batch_q": -11.396039009094238,
+    "dataset_sha256": "b74fb0cf1075d74240746656778fc76cb748ea082271273590b03fd631e82fbd"
+  },
+  "hard_dqn": {
+    "final_step": 200000,
+    "final_return": -100.0,
+    "final_episode_std": 0.0,
+    "final_batch_q": -11.206504821777344,
+    "dataset_sha256": "b74fb0cf1075d74240746656778fc76cb748ea082271273590b03fd631e82fbd"
+  },
+  "medium_iql": {
+    "final_step": 200000,
+    "final_return": -150.0,
+    "final_episode_std": 0.0,
+    "final_batch_q": -10.126343727111816,
+    "dataset_sha256": "924726aff79a380615ade99df28cbbff5a3c2021f6d589648595fde07b5f7ec2"
+  },
+  "easy_cql": {
+    "final_step": 100000,
+    "final_return": -12.0,
+    "final_episode_std": 2.0493900775909424,
+    "final_batch_q": -7.836976051330566,
+    "dataset_sha256": "7c018f9cd3435420c8142095e72eb6fbd6db582bc8d46a2c4cde33db86e0fe55"
+  },
+  "medium_dqn": {
+    "final_step": 100000,
+    "final_return": -21.200000762939453,
+    "final_episode_std": 2.925747871398926,
+    "final_batch_q": -8.55147647857666,
+    "dataset_sha256": "924726aff79a380615ade99df28cbbff5a3c2021f6d589648595fde07b5f7ec2"
+  },
+  "medium_cql_alpha0": {
+    "final_step": 100000,
+    "final_return": -21.200000762939453,
+    "final_episode_std": 2.925747871398926,
+    "final_batch_q": -8.55147647857666,
+    "dataset_sha256": "924726aff79a380615ade99df28cbbff5a3c2021f6d589648595fde07b5f7ec2"
+  },
+  "medium_cql_alpha0.1": {
+    "final_step": 100000,
+    "final_return": -23.5,
+    "final_episode_std": 3.041381359100342,
+    "final_batch_q": -9.541818618774414,
+    "dataset_sha256": "924726aff79a380615ade99df28cbbff5a3c2021f6d589648595fde07b5f7ec2"
+  },
+  "medium_cql_alpha1": {
+    "final_step": 100000,
+    "final_return": -139.89999389648438,
+    "final_episode_std": 30.299999237060547,
+    "final_batch_q": -13.318103790283203,
+    "dataset_sha256": "924726aff79a380615ade99df28cbbff5a3c2021f6d589648595fde07b5f7ec2"
+  },
+  "medium_cql_alpha10": {
+    "final_step": 100000,
+    "final_return": -150.0,
+    "final_episode_std": 0.0,
+    "final_batch_q": -10.345331192016602,
+    "dataset_sha256": "924726aff79a380615ade99df28cbbff5a3c2021f6d589648595fde07b5f7ec2"
+  },
+  "medium_cql_n1000": {
+    "final_step": 100000,
+    "final_return": -150.0,
+    "final_episode_std": 0.0,
+    "final_batch_q": -9.223766326904297,
+    "dataset_sha256": "6981cc7098ea683e3bcf2391a769c7a1d70ff7b95139803bac03009699ed8de5"
+  },
+  "medium_cql_n5000": {
+    "final_step": 100000,
+    "final_return": -33.5,
+    "final_episode_std": 11.360017776489258,
+    "final_batch_q": -9.927858352661133,
+    "dataset_sha256": "57c97b8a3395634629f264db58b6b5b7b4cbca727049b8013b391a206e8fc431"
+  },
+  "medium_cql_n10000": {
+    "final_step": 100000,
+    "final_return": -23.5,
+    "final_episode_std": 3.041381359100342,
+    "final_batch_q": -9.541818618774414,
+    "dataset_sha256": "924726aff79a380615ade99df28cbbff5a3c2021f6d589648595fde07b5f7ec2"
+  },
+  "medium_cql_n20000": {
+    "final_step": 100000,
+    "final_return": -24.0,
+    "final_episode_std": 6.7082037925720215,
+    "final_batch_q": -10.678314208984375,
+    "dataset_sha256": "4d764104f58ea88e8db1ea0eb0e2a0835a609bd420cc6927aafda5466fe68360"
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "cql_alpha1_seed1": {
+    "same_offline_model": true,
+    "same_dataset": true,
+    "offline_data_preserved": true,
+    "final_buffer_size": 110000
+  },
+  "cql_online_alpha0_seed1": {
+    "same_offline_model": true,
+    "same_dataset": true,
+    "offline_data_preserved": true,
+    "final_buffer_size": 210000
+  },
+  "cql_online_alpha0.1_seed1": {
+    "same_offline_model": true,
+    "same_dataset": true,
+    "offline_data_preserved": true,
+    "final_buffer_size": 210000
+  }
+}

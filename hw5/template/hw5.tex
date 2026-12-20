@@ -1,8 +1,10 @@
-﻿\documentclass[UTF8,scheme=plain]{ctexart}
+﻿% !TeX program = xelatex
+\documentclass[UTF8,scheme=plain,fontset=fandol]{ctexart}
 \usepackage{xcolor}
 \usepackage{titleps}
 \usepackage[letterpaper, margin=0.95in]{geometry}
-\usepackage{url}
+\usepackage{xurl}
+\setlength{\emergencystretch}{2em}
 \usepackage{amsmath}
 \usepackage{amssymb}
 \usepackage{wrapfig}
@@ -13,10 +15,12 @@
 \usepackage{parskip}
 \usepackage{natbib}
 \usepackage{amsmath}
-\usepackage{bbm}
+\newcommand{\mathbbm}[1]{\mathbf{#1}}
 \usepackage{comment}
 \usepackage{listings}
 \usepackage{graphicx}
+\usepackage{caption}
+\captionsetup{hypcap=false}
 
 \newcommand{\xb}{\mathbf{x}}
 \newcommand{\yb}{\mathbf{y}}
@@ -78,6 +82,8 @@ backgroundcolor = \color{light-yellow}
     提交入口：\url{https://oc.sjtu.edu.cn/courses/95065/assignments} \\
 \end{center}
 
+姓名：潘昊辰\qquad 学号：523120910233
+
 \section{Coding}
 \label{sec:coding}
 This section requires you to implement and evaluate a pipeline for exploration and offline learning. You will first implement an exploration method called random network distillation (RND) and collect data using this exploration procedure, then perform offline training on the data collected via RND using conservative Q-learning (CQL), Advantage Weighted Actor Critic (AWAC), and Implicit Q-Learning (IQL). 
@@ -133,7 +139,7 @@ A common way of doing exploration is to visit states with a large prediction err
 \end{equation}
 If a transition $(s, a, s')$ is in the distribution of the data buffer, the prediction error $\mathcal{E}_\phi(s')$ is expected to be small. On the other hand, for unseen states it is expected to be large. In this assignment, the prediction error is used directly as an intrinsic reward, and a single DQN critic learns the return under this intrinsic reward.
 
-In this problem, we represent the random functions utilized by RND, $f^*_\theta(s')$ and $\hat{f}_\phi(s')$ via random neural networks. To prevent the neural networks from having zero prediction error right from the beginning, we initialize the target $f^*_\theta$ using an alternative initialization scheme in \verb+agents/rnd_agent.py+. 
+In this problem, we represent the random functions utilized by RND, $f^*_\theta(s')$ and $\hat{f}_\phi(s')$ via random neural networks. To prevent the neural networks from having zero prediction error right from the beginning, we initialize the target $f^*_\theta$ using an alternative initialization scheme in \path{agents/rnd_agent.py}.
 
 \subsection{Conservative Q-Learning (CQL) Algorithm}
 For the first portion of the offline RL part of this assignment, we will implement the conservative Q-learning (CQL) algorithm. The goal of CQL is to preventing overestimation of the policy value. In order to do that, a conservative, lower-bound Q-function is learned by additionally minimizing Q-values alongside a standard Bellman error objective. This is done by augmenting the Q-function training with a regularizer that minimizes the soft-maximum of the Q-values $\log \left( \sum_{a} \exp(Q(s, a)) \right)$ and maximizes the Q-value on the state-action pair seen in the dataset, $Q(s, a)$. The overall CQL objective is given by the standard TD error objective augmented with the CQL regularizer weighted by $\alpha$: $\alpha \left[\frac{1}{N}\sum_{i=1}^N \left(\log\left(\sum_{a} \exp(Q(s_i, a))\right) - Q(s_i, a_i) \right) \right]$. You will tweak this value of $\alpha$ in later questions in this assignment.  
@@ -196,7 +202,7 @@ In RL, our agent needs to see high-reward transitions at some point during train
 Later, we'll use data collected from these exploration policies with several different offline RL algorithms.
 
 \subsection{Running a random policy}
-Just to get a sense for the three environments, implement \verb+get_action+ for the \verb+RandomAgent+ in \verb+random_agent.py+. Run the random policy to generate random exploration in each of the three environments:
+Just to get a sense for the three environments, implement \path{get_action} for the \path{RandomAgent} in \path{random_agent.py}. Run the random policy to generate random exploration in each of the three environments:
 \begin{lstlisting}[language=bash]
 python sjtuRL2026/scripts/run_hw5_explore.py \
     -cfg experiments/exploration/pointmass_easy_random.yaml \
@@ -208,10 +214,22 @@ python sjtuRL2026/scripts/run_hw5_explore.py \
     -cfg experiments/exploration/pointmass_hard_random.yaml \
     --dataset_dir datasets/
 \end{lstlisting}
-These scripts save final dataset visualizations in \verb+exploration_visualization/+ and intermediate scalar logs and figures under \verb+data/+. Include the final dataset visualization in your report.
+These scripts save final dataset visualizations in \path{exploration_visualization/} and intermediate scalar logs and figures under \path{data/}. Include the final dataset visualization in your report.
+
+
+\begin{minipage}{\linewidth}
+从 5 个离散动作中均匀采样，每个动作的概率为 $1/5$；随机策略不更新参数。
+使用上述三份 random 配置，各采集 10,000 步，随机种子为 1，运行于 CPU；
+三条命令均附加 \texttt{--seed 1 --no\_gpu}。最终数据集的访问状态分布如下。
+\begin{center}
+    \includegraphics[width=\linewidth]{figures/random_exploration.png}
+    \captionof{figure}{随机策略的最终数据集可视化。三列依次为 Easy、Medium、Hard；蓝点为采集的状态，灰色为墙体，红色十字和绿色星号分别标记起点与目标。每个环境均采集 10,000 步，seed=1。}
+    \label{fig:random-exploration}
+\end{center}
+\end{minipage}
 
 \subsection{Random Network Distillation}
-\textbf{What you will implement}: the RND algorithm for exploration. You will need to change \verb+sjtuRL2026/agents/rnd_agent.py+. In addition, you should also thoroughly read through the training scheme in \verb+run_hw5_explore.py+. It's very similar to the DQN training scheme you implemented in HW3.
+\textbf{What you will implement}: the RND algorithm for exploration. You will need to change \path{sjtuRL2026/agents/rnd_agent.py}. In addition, you should also thoroughly read through the training scheme in \path{run_hw5_explore.py}. It's very similar to the DQN training scheme you implemented in HW3.
 
 Implement the RND prediction network update and use its prediction error as the intrinsic reward for DQN. The provided exploration schedule uses an epsilon-greedy policy with respect to the intrinsic-reward critic.
 
@@ -232,10 +250,29 @@ python sjtuRL2026/scripts/run_hw5_explore.py \
 
 Again, include the visualizations in your final report. \textbf{These visualizations, particularly the RND error map, will be very helpful for debugging!}
 
+
+\begin{minipage}{\linewidth}
+固定随机初始化的目标网络 $f^*$，以均方误差训练预测网络 $\hat f_\phi$。
+对每条转移，先计算更新前的预测误差
+\[
+ r_{\mathrm{int}}(s')=\|\hat f_\phi(s')-f^*(s')\|_2,
+\]
+将其作为 DQN 的奖励，再用同批次的后继状态 $s'$ 更新预测网络。
+DQN 实现了 Double Q 目标、终止状态掩码和目标网络同步。
+按上述三份 RND 配置各运行 10,000 步，随机种子为 1，CPU 运行，命令均附加
+\texttt{--seed 1 --no\_gpu}。沿用配置中的 $\epsilon=0.3$、$\gamma=0.95$ 和 RND 奖励权重 1.0；探索训练使用内在奖励，保存的数据保留环境奖励。
+
+\begin{center}
+    \includegraphics[width=\linewidth]{figures/rnd_exploration.png}
+    \captionof{figure}{RND 的最终探索结果。三列依次为 Easy、Medium、Hard；上排为 10,000 步数据集中的访问状态，下排为最终模型在整个状态空间上的 $L_2$ 预测误差。每张误差图使用各自的线性色标，seed=1。}
+    \label{fig:rnd-exploration}
+\end{center}
+\end{minipage}
+
 \section{Offline RL}
 
 \subsection{CQL}
-Now that we have implemented RND for collecting exploration data that is (likely) useful for performing exploitation, we will perform offline RL on this dataset and see how close the resulting policy is to the optimal policy. To begin, you will implement the conservative Q-learning algorithm in this \verb+sjtuRL2026/agents/cql_agent.py+.
+Now that we have implemented RND for collecting exploration data that is (likely) useful for performing exploitation, we will perform offline RL on this dataset and see how close the resulting policy is to the optimal policy. To begin, you will implement the conservative Q-learning algorithm in this \path{sjtuRL2026/agents/cql_agent.py}.
 
 Then, run both a standard DQN agent and your new CQL agent in the offline setting with the datasets you collected earlier.
 
@@ -259,28 +296,116 @@ python sjtuRL2026/scripts/run_hw5_offline.py \
 
 On the Medium environment, run the CQL sweep with exactly $\alpha \in \{0, 0.1, 1, 10\}$. Show both resulting $Q$-values and evaluation performances in a plot. In the caption, describe how the $\alpha$ parameter affects training and performance in offline RL.
 
+
+% BEGIN SECTION 3.1 ANSWER
+CQL 在 DQN 的 TD 均方误差上加入保守项
+\[
+\alpha\,\mathbb E_{(s,a_D)\sim D}\!\left[\log\sum_a e^{Q(s,a)}-Q(s,a_D)\right].
+\]
+正式配置保存于 \path{experiments/section3/}。第 3 部分的全部实验运行命令为：
+\begin{lstlisting}[language=bash]
+python sjtuRL2026/scripts/run_hw5_section3.py --jobs 6
+\end{lstlisting}
+
+\begin{minipage}{\linewidth}
+Easy 和 Medium 均使用第 2.2 节采集的 10,000 条 RND 转移，离线训练 100,000 次迭代。
+Medium 严格扫描 $\alpha\in\{0,0.1,1,10\}$，其余参数保持一致；Easy 的 CQL 使用给定的 $\alpha=0.1$。
+随机种子均为 1，CPU 运行，每 10,000 次迭代评估 10 个回合，并在最后一次迭代后评估。
+回报曲线为这 10 个回合的均值；$Q$ 曲线按 1,000 次迭代分组，对日志中记录的数据动作 $Q(s,a_D)$ 批次均值取平均。
+
+\begin{center}
+    \includegraphics[width=0.90\linewidth]{figures/cql_comparison.png}
+    \captionof{figure}{CQL 与 DQN 的离线训练结果。左上为 Easy 回报，右上为 Medium 的 $\alpha$ 扫描回报，下排为 Medium 的数据动作 $Q$ 值。$\alpha=0$ 时保守项消失，与 DQN 的曲线完全重合。Easy 的两种方法末次平均回报均为 $-12.0$；Medium 中，$\alpha=0,0.1,1,10$ 的末次平均回报依次为 $-21.2$, $-23.5$, $-139.9$, $-150.0$。增大 $\alpha$ 提高保守项的权重；训练后期三个非零系数的 $Q$ 估计均低于 $\alpha=0$，其中 $\alpha=1,10$ 的末次回报也更低。
+    }
+    \label{fig:cql-comparison}
+\end{center}
+\end{minipage}
+% END SECTION 3.1 ANSWER
+
 \subsection{Policy Constraint Methods: IQL and AWAC}
 While CQL learns an actor via a modification to actor-critic algorithms like DQN that regularizes actions towards those found in the dataset by decreasing OOD $Q$-values, AWAC learns an in-distribution policy directly by performing weighted behavior cloning on the dataset.
 
-Implement AWAC in \verb+sjtuRL2026/agents/awac_agent.py+, and IQL in \verb+sjtuRL2026/agents/iql_agent.py+. Compare them using the IQL and AWAC configuration files in the \verb+experiments+ directory. Report evaluation curves for both approaches. On Hard, compare IQL and AWAC with the DQN and CQL baselines using the same dataset. See the accompanying writeup for commands.
+Implement AWAC in \path{sjtuRL2026/agents/awac_agent.py}, and IQL in \path{sjtuRL2026/agents/iql_agent.py}. Compare them using the IQL and AWAC configuration files in the \path{experiments} directory. Report evaluation curves for both approaches. On Hard, compare IQL and AWAC with the DQN and CQL baselines using the same dataset. See the accompanying writeup for commands.
+
+
+% BEGIN SECTION 3.2 ANSWER
+\begin{minipage}{\linewidth}
+AWAC 用当前策略对后继状态的目标 $Q$ 值求期望来构造 TD 目标，
+再以 $\exp(A(s,a)/\lambda)$ 为权重拟合数据中的动作。
+IQL 以 expectile 损失拟合 $V(s)$，用 $r+\gamma(1-d)V_{\mathrm{target}}(s')$ 更新 $Q$，
+再用同一加权策略损失更新 actor；沿用给定的 $\tau=0.99$ 和 $\lambda=10$。
+评估时 AWAC、IQL 均从学到的分类策略中采样动作。
+
+Medium 运行 IQL；Hard 上的 DQN、CQL、AWAC、IQL 使用同一份第 2.2 节的 10,000 条 RND 转移。
+上述实验均训练 200,000 次迭代，seed=1；评估口径同第 3.1 节，Hard 的 CQL 使用 $\alpha=0.1$。
+\begin{center}
+    \includegraphics[width=\linewidth]{figures/policy_constraint_comparison.png}
+    \captionof{figure}{策略约束方法的评估曲线。左图为 Medium 的 IQL，右图为 Hard 上共享同一数据集的四种算法。各点为 10 回合平均回报。Medium 的 IQL 末次平均回报为 $-150.0$；Hard 上 DQN、CQL、AWAC、IQL 的末次平均回报均为 $-100.0$。
+    }
+    \label{fig:policy-constraint-comparison}
+\end{center}
+\end{minipage}
+% END SECTION 3.2 ANSWER
 
 \subsection{Data ablations}
-Finally, compare the performance of offline RL under several different sizes of dataset. Choose exactly one environment, either Medium or Hard. On that environment, run RND with \verb+total_steps+ 1000, 5000, 10000, and 20000, creating a new dataset for each variation. Then, train a CQL agent on each dataset and report its performance as well as evaluation curves. You do not need to repeat this ablation on both environments.
+Finally, compare the performance of offline RL under several different sizes of dataset. Choose exactly one environment, either Medium or Hard. On that environment, run RND with \path{total_steps} 1000, 5000, 10000, and 20000, creating a new dataset for each variation. Then, train a CQL agent on each dataset and report its performance as well as evaluation curves. You do not need to repeat this ablation on both environments.
 
+
+% BEGIN SECTION 3.3 ANSWER
+\begin{minipage}{\linewidth}
+选择 Medium，分别运行 RND 采集 $N\in\{1000,5000,10000,20000\}$ 条转移，并保存为四个独立数据文件。
+四次采集均使用 seed=1，数据经检查对应同一探索过程的不同长度前缀。
+随后在每份数据上训练 CQL 100,000 次迭代，固定 $\alpha=0.1$，其余参数与第 3.1 节相同；
+评估仍为每 10,000 次迭代运行 10 个回合。
+\begin{center}
+    \includegraphics[width=\linewidth]{figures/dataset_size_ablation.png}
+    \captionof{figure}{Medium 的数据量消融。左图为四种数据量下的 CQL 评估曲线；右图为第 100,000 次迭代后的平均回报，误差线为该次评估中 10 个回合回报的标准差。$N=1000,5000,10000,20000$ 的末次平均回报依次为 $-150.0$, $-33.5$, $-23.5$, $-24.0$。从 1,000 条增加到 10,000 条时回报提高，10,000 条与 20,000 条的末次结果接近。
+    }
+    \label{fig:dataset-size-ablation}
+\end{center}
+\end{minipage}
+% END SECTION 3.3 ANSWER
+
+\clearpage
 \section{Online Fine-Tuning}
-So far we only support training an algorithm purely offline, using data collected in a previous run. In \verb+run_hw5_finetune.py+, implement online fine-tuning by first loading an offline dataset and taking a fixed number of training steps with an offline RL algorithm of your choice (IQL, CQL, or AWAC) and then switching to online learning while keeping all of the data in the dataset to initialize your replay buffer.
+So far we only support training an algorithm purely offline, using data collected in a previous run. In \path{run_hw5_finetune.py}, implement online fine-tuning by first loading an offline dataset and taking a fixed number of training steps with an offline RL algorithm of your choice (IQL, CQL, or AWAC) and then switching to online learning while keeping all of the data in the dataset to initialize your replay buffer.
 
-Report results as evaluation returns, clearly indicating the point at which online fine-tuning begins. An example configuration is provided for you in \verb+experiments/finetuning/pointmass_hard_cql_finetune.yaml+.
+Report results as evaluation returns, clearly indicating the point at which online fine-tuning begins. An example configuration is provided for you in \path{experiments/finetuning/pointmass_hard_cql_finetune.yaml}.
 
-With online fine-tuning, your policy should be able to (stably) reach high reward (at least -20) on \verb+PointmassHard-v0+.
+With online fine-tuning, your policy should be able to (stably) reach high reward (at least -40) on \path{PointmassHard-v0}.
 
+
+% BEGIN SECTION 4 ANSWER
+在 \path{PointmassHard-v0} 上，用第 2.2 节的 10,000 条 RND 转移离线训练 CQL 100,000 次，
+随后保留全部离线数据和模型参数，在线微调 100,000 步。每步将新转移加入回放池，再从池中均匀采样 128 条转移更新一次。
+
+离线阶段取 $\alpha=1$、学习率 $10^{-3}$。在线阶段取 $\alpha=0.1$，探索率 $\epsilon$ 在前 50,000 步由 0.3 线性降至 0.05，之后保持不变。对同一离线模型分别使用 $10^{-4}$ 和 $3\times10^{-4}$ 两种在线学习率。
+
+\begin{minipage}{\linewidth}
+\begin{center}
+    \includegraphics[width=\linewidth]{figures/online_refit.png}
+    \captionof{figure}{Hard 上的平均评估回报。竖虚线标记第 100,000 次更新后开始在线微调。每隔 10,000 次更新，用贪心策略对每个随机种子评估 50 回合。曲线为三个种子（1、2、3）的均值，彩色阴影为在线阶段三个种子的取值范围。}
+    \label{fig:online-finetuning}
+\end{center}
+在线学习率为 $3\times10^{-4}$ 时，离线训练结束时的平均回报为 $-92.77$。第 19 万次和第 20 万次更新后的平均回报分别为 $-37.86$ 和 $-38.31$，均高于 $-40$ 的目标。最后五次评估的平均回报为 $-40.97$。相同训练步数下，学习率为 $10^{-4}$ 时的最终平均回报为 $-51.09$。
+
+在无动作噪声的情况下，从 $(2,2)$ 出发，沿坐标轴移动至少需要 $\lceil 36-2\sqrt{2}\rceil=34$ 步才能进入以 $(20,20)$ 为中心、半径为 $2$ 的目标区域。沿途经过 $(5,2)$ 和 $(5,17)$，再经 $(19,17)$ 到达 $(19,19)$，恰好用时 34 步。前 33 步每步奖励为 $-1$，最后一步奖励为 $0$，因此无噪声时的最优回报为 $-33$。
+\end{minipage}
+% END SECTION 4 ANSWER
+
+
+\clearpage
 \section{Submitting the report}
+\begingroup
+\small
+\setlength{\parskip}{3pt}
 Submit only one PDF report to \textbf{HW5} on the course submission portal:
 \url{https://oc.sjtu.edu.cn/courses/95065/assignments}.
 You do not need to upload code, logs, datasets, or a separate \texttt{submit.zip} file.
 
 You may use this \texttt{hw5.tex} file as your report template. A simple workflow is to upload the \texttt{.tex} file to Overleaf, fill in your answers and figures, compile it on Overleaf, and submit the generated PDF. You do not need to submit the \texttt{.tex} source file.
 
+\begin{minipage}{\linewidth}
 The following snippet is only an example. Replace the filename and caption with your own experiment plot. After uploading a plot image to a \texttt{figures/} folder in the same Overleaf project, you can insert it with:
 \begin{verbatim}
 \begin{figure}[H]
@@ -290,6 +415,7 @@ The following snippet is only an example. Replace the filename and caption with 
     \label{fig:cql-eval}
 \end{figure}
 \end{verbatim}
+\end{minipage}
 
 Your PDF report should be self-contained and include:
 \begin{itemize}
@@ -302,4 +428,5 @@ Your PDF report should be self-contained and include:
 
 The report should be clear enough for the teaching staff to understand and grade your results without inspecting your local code or log files.
 
+\endgroup
 \end{document}

@@ -50,6 +50,35 @@ def run_training_loop(config: dict, logger: Logger, args: argparse.Namespace):
     with open(os.path.join(args.dataset_dir, f"{config['dataset_name']}.pkl"), "rb") as f:
         dataset = pickle.load(f)
 
+    def evaluate(completed_steps):
+        # Keep evaluation randomness separate from offline minibatch sampling.
+        numpy_state = np.random.get_state()
+        torch_state = torch.get_rng_state()
+        np.random.seed(args.seed + 100000 + completed_steps)
+        torch.manual_seed(args.seed + 100000 + completed_steps)
+        try:
+            trajectories = utils.sample_n_trajectories(
+                env, agent, args.num_eval_trajectories, ep_len,
+            )
+            returns = [t["episode_statistics"]["r"] for t in trajectories]
+            lengths = [t["episode_statistics"]["l"] for t in trajectories]
+            logger.log_scalar(np.mean(returns), "eval_return", completed_steps)
+            logger.log_scalar(np.mean(lengths), "eval_ep_len", completed_steps)
+            logger.log_scalar(np.std(returns), "eval/return_std", completed_steps)
+            logger.log_scalar(np.max(returns), "eval/return_max", completed_steps)
+            logger.log_scalar(np.min(returns), "eval/return_min", completed_steps)
+            if args.num_render_trajectories > 0:
+                logger.log_figures(
+                    [env.unwrapped.plot_trajectory(t["next_observation"])
+                     for t in trajectories[:args.num_render_trajectories]],
+                    "trajectories", completed_steps, "eval",
+                )
+            logger.flush()
+        finally:
+            np.random.set_state(numpy_state)
+            torch.set_rng_state(torch_state)
+
+    evaluate(0)
     for step in tqdm.trange(config["training_steps"], dynamic_ncols=True):
         # Train with offline RL
         batch = dataset.sample(config["batch_size"])
@@ -67,39 +96,19 @@ def run_training_loop(config: dict, logger: Logger, args: argparse.Namespace):
             step,
         )
 
-        if step % args.log_interval == 0:
+        completed_steps = step + 1
+        if completed_steps == 1 or completed_steps % args.log_interval == 0:
             for k, v in metrics.items():
-                logger.log_scalar(v, k, step)
+                logger.log_scalar(v, k, completed_steps)
         
-        if step % args.eval_interval == 0:
-            # Evaluate
-            trajectories = utils.sample_n_trajectories(
-                env,
-                agent,
-                args.num_eval_trajectories,
-                ep_len,
-            )
-            returns = [t["episode_statistics"]["r"] for t in trajectories]
-            ep_lens = [t["episode_statistics"]["l"] for t in trajectories]
+        if completed_steps % args.eval_interval == 0 or completed_steps == config["training_steps"]:
+            evaluate(completed_steps)
 
-            logger.log_scalar(np.mean(returns), "eval_return", step)
-            logger.log_scalar(np.mean(ep_lens), "eval_ep_len", step)
-
-            if len(returns) > 1:
-                logger.log_scalar(np.std(returns), "eval/return_std", step)
-                logger.log_scalar(np.max(returns), "eval/return_max", step)
-                logger.log_scalar(np.min(returns), "eval/return_min", step)
-                logger.log_scalar(np.std(ep_lens), "eval/ep_len_std", step)
-                logger.log_scalar(np.max(ep_lens), "eval/ep_len_max", step)
-                logger.log_scalar(np.min(ep_lens), "eval/ep_len_min", step)
-
-            env_pointmass: Pointmass = env.unwrapped
-            logger.log_figures(
-                [env_pointmass.plot_trajectory(trajectory["next_observation"]) for trajectory in trajectories],
-                "trajectories",
-                step,
-                "eval"
-            )
+    torch.save({"agent_state_dict": agent.state_dict(), "config_file": args.config_file,
+                "seed": args.seed, "training_steps": config["training_steps"],
+                "dataset_name": config["dataset_name"]}, os.path.join(logger._log_dir, "agent.pt"))
+    env.close()
+    logger.close()
 
 
 def main():
@@ -116,6 +125,7 @@ def main():
     parser.add_argument("--log_interval", type=int, default=1)
 
     parser.add_argument("--dataset_dir", type=str, required=True)
+    parser.add_argument("--run_name", type=str, default=None)
 
     args = parser.parse_args()
 
@@ -123,6 +133,8 @@ def main():
     logdir_prefix = "hw5_offline_"  # keep for autograder
 
     config = make_config(args.config_file)
+    if args.run_name is not None:
+        config["log_name"] = args.run_name
     logger = make_logger(logdir_prefix, config)
 
     run_training_loop(config, logger, args)

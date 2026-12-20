@@ -1,0 +1,22 @@
+[
+  {
+    "dataset_transitions": 1000,
+    "goal_transitions": 1,
+    "continuity_passed": true
+  },
+  {
+    "dataset_transitions": 5000,
+    "goal_transitions": 11,
+    "continuity_passed": true
+  },
+  {
+    "dataset_transitions": 10000,
+    "goal_transitions": 13,
+    "continuity_passed": true
+  },
+  {
+    "dataset_transitions": 20000,
+    "goal_transitions": 22,
+    "continuity_passed": true
+  }
+]

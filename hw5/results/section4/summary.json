@@ -1,0 +1,59 @@
+{
+  "cql_alpha1_seed1": {
+    "offline_return": -86.3,
+    "final_return": -34.7,
+    "last_five_returns": [
+      -49.8,
+      -45.8,
+      -43.4,
+      -53.9,
+      -34.7
+    ],
+    "return_at_200000": -34.7,
+    "last_five_mean": -45.52,
+    "last_five_min": -53.9,
+    "last_five_max": -34.7,
+    "all_last_five_at_least_minus20": false,
+    "online_steps": 100000,
+    "offline_steps": 100000,
+    "final_buffer_size": 110000
+  },
+  "cql_online_alpha0_seed1": {
+    "offline_return": -86.3,
+    "final_return": -33.1,
+    "last_five_returns": [
+      -34.4,
+      -34.7,
+      -33.8,
+      -52.8,
+      -33.1
+    ],
+    "return_at_200000": -38.1,
+    "last_five_mean": -37.76,
+    "last_five_min": -52.8,
+    "last_five_max": -33.1,
+    "all_last_five_at_least_minus20": false,
+    "online_steps": 200000,
+    "offline_steps": 100000,
+    "final_buffer_size": 210000
+  },
+  "cql_online_alpha0.1_seed1": {
+    "offline_return": -86.3,
+    "final_return": -33.5,
+    "last_five_returns": [
+      -35.1,
+      -32.2,
+      -33.0,
+      -40.8,
+      -33.5
+    ],
+    "return_at_200000": -32.4,
+    "last_five_mean": -34.92,
+    "last_five_min": -40.8,
+    "last_five_max": -32.2,
+    "all_last_five_at_least_minus20": false,
+    "online_steps": 200000,
+    "offline_steps": 100000,
+    "final_buffer_size": 210000
+  }
+}

@@ -41,12 +41,13 @@ class RNDAgent(DQNAgent):
             self.rnd_net.parameters()
         )
 
-    def update_rnd(self, obs: torch.Tensor) -> torch.Tensor:
+    def update_rnd(self, obs: torch.Tensor) -> float:
         """
         Update the RND network using the observations.
         """
-        # TODO(student): update the RND network
-        loss = ...
+        with torch.no_grad():
+            targets = self.rnd_target_net(obs)
+        loss = nn.functional.mse_loss(self.rnd_net(obs), targets)
 
         self.rnd_optimizer.zero_grad()
         loss.backward()
@@ -64,16 +65,19 @@ class RNDAgent(DQNAgent):
         step: int,
     ):
         with torch.no_grad():
-            # TODO(student): Compute RND bonus for batch and modify rewards
-            rnd_error = ...
+            rnd_error = torch.norm(
+                self.rnd_net(next_observations) - self.rnd_target_net(next_observations),
+                dim=-1,
+            )
             assert rnd_error.shape == rewards.shape
-            rewards = ...
+            rewards = rewards + self.rnd_weight * rnd_error
 
         metrics = super().update(observations, actions, rewards, next_observations, dones, step)
 
         # Update the RND network.
-        rnd_loss = self.update_rnd(observations)
+        rnd_loss = self.update_rnd(next_observations)
         metrics["rnd_loss"] = rnd_loss
+        metrics["rnd_bonus"] = rnd_error.mean().item()
 
         return metrics
 
@@ -95,7 +99,7 @@ class RNDAgent(DQNAgent):
             # Assume a state space of [0, 1] x [0, 1]
             x = torch.linspace(0, 1, 100)
             y = torch.linspace(0, 1, 100)
-            xx, yy = torch.meshgrid(x, y)
+            xx, yy = torch.meshgrid(x, y, indexing="ij")
 
             inputs = ptu.from_numpy(np.stack([xx.flatten(), yy.flatten()], axis=1))
             targets = self.rnd_target_net(inputs)
@@ -104,7 +108,9 @@ class RNDAgent(DQNAgent):
             errors = torch.norm(predictions - targets, dim=-1)
             errors = torch.reshape(errors, xx.shape)
 
-            # Log scale, aligned with normal axes
-            from matplotlib import cm
+            # Linear-scale L2 prediction error, aligned with the state coordinates.
             ax.imshow(ptu.to_numpy(errors).T, extent=[0, 1, 0, 1], origin="lower", cmap="hot")
-            plt.colorbar(ax.images[0], ax=ax)
+            ax.set_title("RND prediction error (L2)")
+            ax.set_xlabel("x")
+            ax.set_ylabel("y")
+            plt.colorbar(ax.images[0], ax=ax, shrink=0.85)
